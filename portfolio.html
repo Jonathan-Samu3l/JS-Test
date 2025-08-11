@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>portfolio — Weekly Income Portfolio</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="wrap">
+
+<h1>Portfolio</h1>
+<section class="card">
+  <div class="flex">
+    <div class="badge">Target weights — QDTE 45% / XDTE 35% / YMAX 20%</div>
+    <div class="note">Edit any values; changes save automatically.</div>
+  </div>
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th>Ticker</th><th>Freq</th><th>Dom.</th><th>Curr</th>
+        <th>Shares</th><th>Price</th><th>Yield %</th>
+        <th>CAD Value</th><th>Weight %</th><th>Drift vs Target</th>
+        <th>Ann. Income (Gross)</th><th>Ann. Income (Net)</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+    <tfoot>
+      <tr>
+        <th colspan="7" style="text-align:right">Totals:</th>
+        <th id="t_val" style="text-align:right">—</th>
+        <th id="t_w" style="text-align:right">100.00%</th>
+        <th>—</th>
+        <th id="t_ag" style="text-align:right">—</th>
+        <th id="t_an" style="text-align:right">—</th>
+      </tr>
+    </tfoot>
+  </table>
+</section>
+
+</main>
+<div id="toast" class="toast"></div>
+<footer class="wrap small">Built 2025-08-11 01:06 · Offline, no external libraries. Your data is stored locally in this browser.</footer>
+<script src="assets/state.js"></script>
+<script src="assets/utils.js"></script>
+<script src="assets/charts.js"></script>
+<script>document.getElementById('nav').innerHTML = navbar('port'); setActive('nav_port'); 
+let STp = loadState();
+function row(h){
+  const fx=STp.fx, wh=STp.us_withholding;
+  const v=cadValue(h,fx), aG=annualIncomeGross(h,fx), aN=annualIncomeNet(h,fx,wh);
+  const tr=document.createElement('tr');
+  function cell(val, align='right'){ const td=document.createElement('td'); td.style.textAlign=align; td.textContent=val; return td; }
+  function edit(val,key,step='1'){
+    const td=document.createElement('td'); td.style.textAlign='right';
+    const inp=document.createElement('input'); inp.className='input'; inp.type='number'; inp.step=step; inp.value=val;
+    inp.onchange=()=>{ const v=parseFloat(inp.value); STp.holdings=STp.holdings.map(x=>x.ticker===h.ticker?({...x,[key]:v}):x); saveState(STp); render(); };
+    td.appendChild(inp); return td;
+  }
+  tr.appendChild(cell(h.ticker,'left'));
+  tr.appendChild(cell(h.freq,'left'));
+  tr.appendChild(cell(h.domicile,'left'));
+  tr.appendChild(cell(h.currency,'left'));
+  tr.appendChild(edit(h.shares,'shares','1'));
+  tr.appendChild(edit(h.price,'price','0.01'));
+  tr.appendChild(edit(h.yieldPct,'yieldPct','0.01'));
+  tr.appendChild(cell('$'+fmt2(v)));
+  // weight & drift
+  const W=weights(STp); const w = (v/W.tot)*100;
+  tr.appendChild(cell(w.toFixed(2)+'%'));
+  let drift='—';
+  if(['QDTE','XDTE','YMAX'].includes(h.ticker)){
+    const tgt = STp.targets[h.ticker]||0;
+    const d = (w - tgt).toFixed(2)+' pts'; drift = d;
+  }
+  tr.appendChild(cell(drift));
+  tr.appendChild(cell('$'+fmt2(aG)));
+  tr.appendChild(cell('$'+fmt2(aN)));
+  return tr;
+}
+function render(){
+  const tb=document.querySelector('#tbl tbody'); tb.innerHTML='';
+  STp.holdings.forEach(h=>tb.appendChild(row(h)));
+  const t=totals(STp);
+  document.getElementById('t_val').textContent = '$'+fmt2(t.value);
+  document.getElementById('t_ag').textContent = '$'+fmt2(t.annG);
+  document.getElementById('t_an').textContent = '$'+fmt2(t.annN);
+}
+render();
+</script>
+</body></html>

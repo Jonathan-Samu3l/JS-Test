@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trades — Weekly Income Portfolio</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="wrap">
+
+<h1>Trade Ticket Builder</h1>
+<section class="card">
+  <div class="grid three">
+    <div>
+      <h3>Targets</h3>
+      <div class="flex">
+        <div><label class="small">QDTE %</label><input id="t_q" class="input" type="number" step="0.1" style="width:120px"></div>
+        <div><label class="small">XDTE %</label><input id="t_x" class="input" type="number" step="0.1" style="width:120px"></div>
+        <div><label class="small">YMAX %</label><input id="t_y" class="input" type="number" step="0.1" style="width:120px"></div>
+      </div>
+      <div class="note">These are weights of the total portfolio value. RDTE is excluded.</div>
+      <hr>
+      <h3>Cash & FX</h3>
+      <div class="flex">
+        <div><label class="small">USD→CAD FX</label><input id="fx" class="input" type="number" step="0.001" style="width:140px"></div>
+        <div><label class="small">Auto‑convert CAD→USD?</label>
+          <select id="auto_fx" class="input" style="width:150px">
+            <option value="yes" selected>Yes</option><option value="no">No</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h3>Raise Cash (Sells)</h3>
+      <table id="selltbl"><thead><tr><th>Ticker</th><th>Sell Qty</th><th>Price</th><th>Proceeds</th></tr></thead><tbody></tbody></table>
+      <div class="small">Enter quantities to sell (optional). Proceeds add to cash buckets automatically.</div>
+    </div>
+    <div>
+      <h3>Proposed Buys</h3>
+      <table id="buytbl"><thead><tr><th>Ticker</th><th>Target $</th><th>Delta $</th><th>Price</th><th>Qty</th><th>Spend</th></tr></thead><tbody></tbody></table>
+      <div class="flex"><button class="btn" id="recalc">Recalculate</button><button class="btn" id="export">Export Orders CSV</button><button class="btn" id="copy">Copy Orders</button></div>
+    </div>
+  </div>
+  <hr>
+  <div class="kpis">
+    <div class="kpi"><div class="label">Cash to Deploy (CAD)</div><div class="value" id="k_cad">—</div></div>
+    <div class="kpi"><div class="label">Cash to Deploy (USD)</div><div class="value" id="k_usd">—</div></div>
+    <div class="kpi"><div class="label">Post‑Trade Weekly Weight</div><div class="value" id="k_weekly">—</div></div>
+    <div class="kpi"><div class="label">Residual Cash</div><div class="value" id="k_resid">—</div></div>
+  </div>
+</section>
+
+<section class="card">
+  <h3>Order List</h3>
+  <table id="orders"><thead><tr><th>Action</th><th>Ticker</th><th>Qty</th><th>Limit</th><th>Currency</th><th>Est. Value</th></tr></thead><tbody></tbody></table>
+</section>
+
+</main>
+<div id="toast" class="toast"></div>
+<footer class="wrap small">Built 2025-08-11 01:06 · Offline, no external libraries. Your data is stored locally in this browser.</footer>
+<script src="assets/state.js"></script>
+<script src="assets/utils.js"></script>
+<script src="assets/charts.js"></script>
+<script>document.getElementById('nav').innerHTML = navbar('trades'); setActive('nav_trades'); 
+let STt = loadState();
+function init(){
+  document.getElementById('t_q').value = STt.targets.QDTE;
+  document.getElementById('t_x').value = STt.targets.XDTE;
+  document.getElementById('t_y').value = STt.targets.YMAX;
+  document.getElementById('fx').value = STt.fx;
+  // build sells table
+  const tb=document.querySelector('#selltbl tbody'); tb.innerHTML='';
+  STt.holdings.forEach(h=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${h.ticker}</td>
+      <td style="text-align:right"><input class="input" type="number" step="1" min="0" value="0" data-t="${h.ticker}" style="width:100px"></td>
+      <td style="text-align:right">${h.price}</td>
+      <td style="text-align:right" id="p_${h.ticker}">$0.00</td>`;
+    tb.appendChild(tr);
+  });
+  Array.from(tb.querySelectorAll('input')).forEach(inp=> inp.onchange = recalc );
+  recalc();
+}
+function recalc(){
+  // read targets
+  STt.targets.QDTE = parseFloat(document.getElementById('t_q').value||STt.targets.QDTE);
+  STt.targets.XDTE = parseFloat(document.getElementById('t_x').value||STt.targets.XDTE);
+  STt.targets.YMAX = parseFloat(document.getElementById('t_y').value||STt.targets.YMAX);
+  STt.fx = parseFloat(document.getElementById('fx').value||STt.fx);
+  saveState(STt);
+
+  // compute current values & sells
+  let cadCash=0, usdCash=0;
+  const sellMap={};
+  document.querySelectorAll('#selltbl tbody input').forEach(inp=>{
+    const q = parseFloat(inp.value||0);
+    const t = inp.dataset.t;
+    const h = STt.holdings.find(x=>x.ticker===t);
+    const proceeds = q * h.price * (h.currency==='USD'? STt.fx:1);
+    sellMap[t]=q;
+    document.getElementById('p_'+t).textContent = '$'+fmt2(proceeds);
+    if(h.currency==='USD') usdCash += q*h.price;
+    else cadCash += q*h.price;
+  });
+
+  // compute post-sell holdings for weekly trio
+  const weekly=['QDTE','XDTE','YMAX'];
+  const postHoldings = {};
+  weekly.forEach(t=>{
+    const h=STt.holdings.find(x=>x.ticker===t);
+    const sold = sellMap[t]||0;
+    postHoldings[t] = { ...h, shares: Math.max(0, h.shares - sold) };
+  });
+
+  // current portfolio total value after sells
+  const totalPost = STt.holdings.reduce((s,h)=>{
+    const sold = sellMap[h.ticker]||0;
+    const shares = Math.max(0, h.shares - sold);
+    const v = shares * h.price * (h.currency==='USD'? STt.fx:1);
+    return s+v;
+  },0) + cadCash + usdCash*STt.fx; // include cash from sells
+
+  // target dollar amounts for trio
+  const tgtQ = totalPost * (STt.targets.QDTE/100);
+  const tgtX = totalPost * (STt.targets.XDTE/100);
+  const tgtY = totalPost * (STt.targets.YMAX/100);
+
+  // current dollar amounts of trio (post sells, pre new buys)
+  const curQ = cadValue(postHoldings['QDTE'], STt.fx);
+  const curX = cadValue(postHoldings['XDTE'], STt.fx);
+  const curY = cadValue(postHoldings['YMAX'], STt.fx);
+
+  // deltas (CAD)
+  const dQ = tgtQ - curQ;
+  const dX = tgtX - curX;
+  const dY = tgtY - curY;
+
+  // spending plan (USD tickers): compute qty using USD cash + optional CAD->USD conversion
+  const autoFX = document.getElementById('auto_fx').value==='yes';
+  let availUSD = usdCash; let availCAD = cadCash;
+  // allocate USD first by largest delta
+  const needs=[
+    {t:'QDTE', delta:dQ, price:postHoldings['QDTE'].price, cur:'USD'},
+    {t:'XDTE', delta:dX, price:postHoldings['XDTE'].price, cur:'USD'},
+    {t:'YMAX', delta:dY, price:postHoldings['YMAX'].price, cur:'USD'}
+  ].sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+
+  const buyPlan=[];
+  needs.forEach(n=>{
+    const needUSD = Math.max(0, n.delta) / STt.fx;
+    let usdSpend = Math.min(availUSD, needUSD);
+    let fromCAD = 0;
+    if(usdSpend < needUSD && autoFX){
+      const gapUSD = needUSD - usdSpend;
+      const cadNeeded = gapUSD * STt.fx;
+      fromCAD = Math.min(availCAD, cadNeeded);
+      availCAD -= fromCAD;
+      usdSpend += fromCAD / STt.fx;
+    }
+    const qty = Math.floor(usdSpend / n.price);
+    const spendUSD = qty * n.price;
+    availUSD -= spendUSD;
+    buyPlan.push({ticker:n.t, qty, price:n.price, currency:'USD', spendUSD, spendCAD: spendUSD*STt.fx});
+  });
+
+  // populate proposed buys table
+  const bt=document.querySelector('#buytbl tbody'); bt.innerHTML='';
+  [['QDTE',tgtQ,dQ,postHoldings['QDTE'].price],
+   ['XDTE',tgtX,dX,postHoldings['XDTE'].price],
+   ['YMAX',tgtY,dY,postHoldings['YMAX'].price]
+  ].forEach(row=>{
+    const bp = buyPlan.find(x=>x.ticker===row[0]);
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${row[0]}</td><td style="text-align:right">$${fmt2(row[1])}</td><td style="text-align:right">$${fmt2(row[2])}</td>
+                    <td style="text-align:right">${row[3]}</td><td style="text-align:right">${bp?bp.qty:0}</td>
+                    <td style="text-align:right">$${bp?(bp.spendCAD.toFixed(2)):'0.00'}</td>`;
+    bt.appendChild(tr);
+  });
+
+  // order list: sells + buys
+  const ol=document.querySelector('#orders tbody'); ol.innerHTML='';
+  // sells
+  Object.keys(sellMap).forEach(t=>{
+    const q=sellMap[t]; if(q>0){
+      const h=STt.holdings.find(x=>x.ticker===t);
+      const val = q*h.price*(h.currency==='USD'? STt.fx:1);
+      const tr=document.createElement('tr');
+      tr.innerHTML = `<td>Sell</td><td>${t}</td><td style="text-align:right">${q}</td><td style="text-align:right">${h.price}</td><td style="text-align:center">${h.currency}</td><td style="text-align:right">$${fmt2(val)}</td>`;
+      ol.appendChild(tr);
+    }
+  });
+  // buys
+  buyPlan.forEach(b=>{
+    if(b.qty>0){
+      const tr=document.createElement('tr');
+      tr.innerHTML = `<td>Buy</td><td>${b.ticker}</td><td style="text-align:right">${b.qty}</td><td style="text-align:right">${b.price}</td><td style="text-align:center">USD</td><td style="text-align:right">$${fmt2(b.spendCAD)}</td>`;
+      ol.appendChild(tr);
+    }
+  });
+
+  // KPIs
+  document.getElementById('k_cad').textContent = '$'+fmt2(availCAD);
+  document.getElementById('k_usd').textContent = '$'+fmt2(availUSD);
+  const weeklyNow = ( (curQ+curX+curY) / totalPost )*100;
+  document.getElementById('k_weekly').textContent = (weeklyNow.toFixed(2))+'%';
+  const resid = availCAD + availUSD*STt.fx;
+  document.getElementById('k_resid').textContent = '$'+fmt2(resid);
+}
+document.getElementById('recalc').onclick=()=>{ recalc(); toast('Recalculated'); };
+document.getElementById('export').onclick=()=>{
+  // build CSV
+  const rows=[['Action','Ticker','Qty','Limit','Currency','EstValueCAD']];
+  document.querySelectorAll('#orders tbody tr').forEach(tr=>{
+    const cells=[...tr.children].map(td=>td.textContent);
+    rows.push(cells);
+  });
+  const csv = rows.map(r=>r.join(',')).join('\\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download='trade_orders.csv'; a.click(); URL.revokeObjectURL(url);
+};
+document.getElementById('copy').onclick=()=>{
+  let txt=''; document.querySelectorAll('#orders tbody tr').forEach(tr=>{
+    const cells=[...tr.children].map(td=>td.textContent); txt += cells.join('\\t')+'\\n';
+  });
+  navigator.clipboard.writeText(txt); toast('Orders copied');
+};
+init();
+</script>
+</body></html>

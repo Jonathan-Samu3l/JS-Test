@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>risk — Weekly Income Portfolio</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="wrap">
+
+<h1>Risk</h1>
+<section class="card">
+  <div class="grid">
+    <div>
+      <div class="kpi"><div class="label">NAV Volatility Band (12m est.)</div><div class="value" id="band">—</div></div>
+      <div class="note">Band reflects ±20% of current portfolio value (equity‑like beta). Adjust assumptions below.</div>
+      <div class="flex">
+        <div><label class="small">Volatility Band %</label><input id="vol" class="input" type="number" step="1" value="20" style="width:120px"></div>
+        <div><label class="small">FX Shock (±%)</label><input id="fxs" class="input" type="number" step="0.1" value="3" style="width:120px"></div>
+        <button class="btn" id="apply">Apply</button>
+      </div>
+      <hr>
+      <p class="small">Upside is partially capped due to covered calls; downside is largely uncapped. Use the band as a planning range.</p>
+    </div>
+    <div>
+      <canvas id="barRisk"></canvas>
+      <div class="small">Sensitivity: income under stress (−30% yields, FX shock on U.S. names).</div>
+    </div>
+  </div>
+</section>
+
+</main>
+<div id="toast" class="toast"></div>
+<footer class="wrap small">Built 2025-08-11 01:06 · Offline, no external libraries. Your data is stored locally in this browser.</footer>
+<script src="assets/state.js"></script>
+<script src="assets/utils.js"></script>
+<script src="assets/charts.js"></script>
+<script>document.getElementById('nav').innerHTML = navbar('risk'); setActive('nav_risk'); 
+let STr = loadState();
+function runRisk(){
+  const bandPct = parseFloat(document.getElementById('vol').value||20);
+  const t = totals(STr);
+  const lo = t.value*(1-bandPct/100), hi=t.value*(1+bandPct/100);
+  document.getElementById('band').innerText = '$'+fmt0(lo)+'  →  $'+fmt0(hi);
+  const fxShock = (parseFloat(document.getElementById('fxs').value||3)/100);
+  const labels=[], series=[];
+  STr.holdings.forEach(h=>{
+    let y = h.yieldPct*0.70;
+    let fx = STr.fx * (h.domicile==='US' ? (1+fxShock) : 1);
+    const h2={...h,yieldPct:y};
+    const mn = monthlyIncomeNet(h2, fx, STr.us_withholding);
+    labels.push(h.ticker); series.push(mn);
+  });
+  drawBars('barRisk', labels, series, 'Monthly Income under Stress');
+}
+document.getElementById('apply').onclick=()=>{ runRisk(); toast('Applied'); };
+runRisk();
+</script>
+</body></html>

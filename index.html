@@ -1,43 +1,61 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>JS-Test • GitHub Pages Starter</title>
-  <link rel="stylesheet" href="styles.css">
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>index — Weekly Income Portfolio</title>
+<link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
-  <header class="site-header">
-    <div class="wrap">
-      <h1>JS-Test</h1>
-      <button id="themeToggle" aria-label="Toggle dark mode">🌓</button>
+<div id="nav"></div>
+<main class="wrap">
+
+<h1>Overview</h1>
+<div class="grid two">
+  <section class="card">
+    <div class="kpis" id="kpis">
+      <div class="kpi"><div class="label">Portfolio Value (CAD)</div><div class="value" id="v_val">—</div></div>
+      <div class="kpi"><div class="label">Annual Income (Gross)</div><div class="value" id="v_ann_g">—</div></div>
+      <div class="kpi"><div class="label">Annual Income (Net)</div><div class="value" id="v_ann_n">—</div></div>
+      <div class="kpi"><div class="label">Monthly Income (Net)</div><div class="value" id="v_mon_n">—</div></div>
     </div>
-  </header>
-
-  <main class="wrap">
-    <section class="hero">
-      <h2>Hello, Jonathan 👋</h2>
-      <p>This is a minimal, fast static site you can host with GitHub Pages from your <code>JS-Test</code> repo.</p>
-      <a class="btn" href="https://github.com/Jonathan-Samu3l/JS-Test" target="_blank" rel="noopener">View Repo</a>
-    </section>
-
-    <section>
-      <h3>Interactive Demo</h3>
-      <p>Type your name and I’ll greet you:</p>
-      <form id="greetForm">
-        <input id="nameInput" type="text" placeholder="Your name" autocomplete="name" required>
-        <button type="submit">Greet me</button>
-      </form>
-      <p id="greetOutput" class="muted"></p>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="wrap">
-      <small>© <span id="year"></span> JS-Test • Built for GitHub Pages</small>
+    <hr>
+    <div class="flex">
+      <div><label class="small">USD→CAD FX</label><input id="inp_fx" class="input" type="number" step="0.001" min="1" style="width:140px"></div>
+      <div><label class="small">U.S. Withholding %</label><input id="inp_wh" class="input" type="number" step="0.01" min="0" max="100" style="width:140px"></div>
+      <button class="btn" id="btn_save">Save</button>
     </div>
-  </footer>
+    <div class="note">KPIs reflect your current state (local to this browser). Adjust FX/withholding and save to update all pages.</div>
+  </section>
+  <section class="card">
+    <canvas id="bar1"></canvas>
+    <div class="small">Annual income by holding (gross, CAD).</div>
+  </section>
+</div>
 
-  <script src="script.js"></script>
-</body>
-</html>
+</main>
+<div id="toast" class="toast"></div>
+<footer class="wrap small">Built 2025-08-11 01:06 · Offline, no external libraries. Your data is stored locally in this browser.</footer>
+<script src="assets/state.js"></script>
+<script src="assets/utils.js"></script>
+<script src="assets/charts.js"></script>
+<script>document.getElementById('nav').innerHTML = navbar('home'); setActive('nav_home'); 
+let ST = loadState();
+function refresh(){
+  const t = totals(ST);
+  document.getElementById('v_val').innerText = '$'+fmt0(t.value);
+  document.getElementById('v_ann_g').innerText = '$'+fmt0(t.annG);
+  document.getElementById('v_ann_n').innerText = '$'+fmt0(t.annN);
+  document.getElementById('v_mon_n').innerText = '$'+fmt2(t.monN);
+  const labels=[], data=[];
+  ST.holdings.forEach(h=>{ labels.push(h.ticker); data.push(annualIncomeGross(h, ST.fx)); });
+  drawBars('bar1', labels, data, 'Annual Income by Holding (Gross, CAD)');
+  document.getElementById('inp_fx').value = ST.fx;
+  document.getElementById('inp_wh').value = (ST.us_withholding*100).toFixed(2);
+}
+document.getElementById('btn_save').onclick=()=>{
+  ST.fx = parseFloat(document.getElementById('inp_fx').value||ST.fx);
+  ST.us_withholding = (parseFloat(document.getElementById('inp_wh').value||15)/100);
+  saveState(ST); toast('Saved'); refresh();
+};
+refresh();
+</script>
+</body></html>

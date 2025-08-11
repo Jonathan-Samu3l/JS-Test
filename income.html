@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>income — Weekly Income Portfolio</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="wrap">
+
+<h1>Income</h1>
+<div class="grid two">
+  <section class="card">
+    <div class="kpis">
+      <div class="kpi"><div class="label">Annual (Gross)</div><div class="value" id="ag">—</div></div>
+      <div class="kpi"><div class="label">Annual (Net)</div><div class="value" id="an">—</div></div>
+      <div class="kpi"><div class="label">Monthly (Net)</div><div class="value" id="mn">—</div></div>
+      <div class="kpi"><div class="label">Weekly (Net)</div><div class="value" id="wn">—</div></div>
+    </div>
+    <hr>
+    <div class="flex">
+      <div><label class="small">Scenario</label>
+        <select id="scenario" class="input" style="width:200px">
+          <option value="base">Base (current yields)</option>
+          <option value="cons">Conservative (−30%)</option>
+          <option value="opt">Optimistic (+20%)</option>
+        </select>
+      </div>
+      <div><label class="small">Gross vs Net</label>
+        <select id="netmode" class="input" style="width:200px">
+          <option value="gross">Gross</option>
+          <option value="net" selected>Net (15% on US)</option>
+        </select>
+      </div>
+      <div><label class="small">FX</label><input id="fx" class="input" type="number" step="0.001" style="width:120px"></div>
+      <div><label class="small">US Withholding %</label><input id="wh" class="input" type="number" step="0.01" style="width:140px"></div>
+      <button class="btn" id="apply">Apply</button>
+    </div>
+    <div class="note">Scenario multiplies all yields. Net mode applies withholding only to U.S.-domiciled funds.</div>
+  </section>
+  <section class="card">
+    <canvas id="bar2"></canvas>
+    <div class="small">Monthly income by holding (selected mode).</div>
+  </section>
+</div>
+
+<section class="card">
+  <h3>12‑Month Projection (smoothed)</h3>
+  <table id="proj"><thead><tr><th>Month</th><th>Total</th></tr></thead><tbody></tbody></table>
+  <div class="note">Weekly payers approximated as 4.33 payments/month; monthly payers at 12/year. Actual pay dates vary.</div>
+</section>
+
+</main>
+<div id="toast" class="toast"></div>
+<footer class="wrap small">Built 2025-08-11 01:06 · Offline, no external libraries. Your data is stored locally in this browser.</footer>
+<script src="assets/state.js"></script>
+<script src="assets/utils.js"></script>
+<script src="assets/charts.js"></script>
+<script>document.getElementById('nav').innerHTML = navbar('income'); setActive('nav_income'); 
+let STi = loadState();
+function multForScenario(val, scen){
+  if(scen==='cons') return val*0.70;
+  if(scen==='opt') return val*1.20;
+  return val;
+}
+function runIncome(){
+  const scen = document.getElementById('scenario').value;
+  const mode = document.getElementById('netmode').value;
+  const fx = parseFloat(document.getElementById('fx').value||STi.fx);
+  const wh = (parseFloat(document.getElementById('wh').value||STi.us_withholding*100)/100);
+  const labels=[], monthly=[];
+  let AG=0, AN=0, MN=0, WN=0;
+  STi.holdings.forEach(h=>{
+    const y = multForScenario(h.yieldPct, scen);
+    const h2 = {...h, yieldPct:y};
+    const aG = annualIncomeGross(h2, fx); const aN = annualIncomeNet(h2, fx, wh);
+    AG+=aG; AN+=aN; MN+=aN/12; WN+=aN/52;
+    labels.push(h.ticker);
+    monthly.push( (mode==='gross' ? aG/12 : aN/12) );
+  });
+  document.getElementById('ag').innerText='$'+fmt0(AG);
+  document.getElementById('an').innerText='$'+fmt0(AN);
+  document.getElementById('mn').innerText='$'+fmt2(MN);
+  document.getElementById('wn').innerText='$'+fmt2(WN);
+  drawBars('bar2', labels, monthly, 'Monthly Income by Holding ('+mode+')');
+  const tb=document.querySelector('#proj tbody'); tb.innerHTML='';
+  const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  for(let i=0;i<12;i++){
+    const tr=document.createElement('tr');
+    const td1=document.createElement('td'); td1.textContent=months[i];
+    const td2=document.createElement('td'); td2.style.textAlign='right'; td2.textContent='$'+fmt2(MN);
+    tr.appendChild(td1); tr.appendChild(td2); tb.appendChild(tr);
+  }
+}
+document.getElementById('fx').value = STi.fx;
+document.getElementById('wh').value = (STi.us_withholding*100).toFixed(2);
+document.getElementById('apply').onclick=()=>{ runIncome(); toast('Applied'); };
+runIncome();
+</script>
+</body></html>

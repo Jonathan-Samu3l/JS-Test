@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>settings — Weekly Income Portfolio</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<div id="nav"></div>
+<main class="wrap">
+
+<h1>Settings</h1>
+<section class="card">
+  <div class="grid">
+    <div>
+      <h3>Global</h3>
+      <div class="flex">
+        <div><label class="small">USD→CAD FX</label><input id="fx" class="input" type="number" step="0.001" style="width:160px"></div>
+        <div><label class="small">U.S. Withholding %</label><input id="wh" class="input" type="number" step="0.01" style="width:180px"></div>
+      </div>
+      <h3>Targets</h3>
+      <div class="flex">
+        <div><label class="small">QDTE %</label><input id="t_qdte" class="input" type="number" step="0.1" style="width:120px"></div>
+        <div><label class="small">XDTE %</label><input id="t_xdte" class="input" type="number" step="0.1" style="width:120px"></div>
+        <div><label class="small">YMAX %</label><input id="t_ymax" class="input" type="number" step="0.1" style="width:120px"></div>
+      </div>
+      <div class="flex">
+        <button class="btn" id="save">Save</button>
+        <button class="btn" id="reset">Reset Defaults</button>
+      </div>
+    </div>
+    <div>
+      <h3>Export / Import</h3>
+      <div class="flex">
+        <button class="btn" id="export">Export State</button>
+        <input type="file" id="importFile" accept="application/json" class="input" style="max-width:280px">
+      </div>
+      <p class="note">Export saves all holdings/weights/yields to a JSON file. Import will overwrite current state.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<div id="toast" class="toast"></div>
+<footer class="wrap small">Built 2025-08-11 01:06 · Offline, no external libraries. Your data is stored locally in this browser.</footer>
+<script src="assets/state.js"></script>
+<script src="assets/utils.js"></script>
+<script src="assets/charts.js"></script>
+<script>document.getElementById('nav').innerHTML = navbar('set'); setActive('nav_set'); 
+let STs = loadState();
+function load(){
+  document.getElementById('fx').value = STs.fx;
+  document.getElementById('wh').value = (STs.us_withholding*100).toFixed(2);
+  document.getElementById('t_qdte').value = STs.targets.QDTE;
+  document.getElementById('t_xdte').value = STs.targets.XDTE;
+  document.getElementById('t_ymax').value = STs.targets.YMAX;
+}
+document.getElementById('save').onclick=()=>{
+  STs.fx = parseFloat(document.getElementById('fx').value||STs.fx);
+  STs.us_withholding = (parseFloat(document.getElementById('wh').value||15)/100);
+  STs.targets.QDTE = parseFloat(document.getElementById('t_qdte').value||STs.targets.QDTE);
+  STs.targets.XDTE = parseFloat(document.getElementById('t_xdte').value||STs.targets.XDTE);
+  STs.targets.YMAX = parseFloat(document.getElementById('t_ymax').value||STs.targets.YMAX);
+  saveState(STs); toast('Saved');
+};
+document.getElementById('reset').onclick=()=>{ localStorage.removeItem('js_pro_site_state'); STs=loadState(); load(); toast('Reset'); };
+document.getElementById('export').onclick=()=>{
+  const blob = new Blob([JSON.stringify(STs,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download='portfolio_state.json'; a.click(); URL.revokeObjectURL(url);
+};
+document.getElementById('importFile').addEventListener('change', (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{ try{ const obj=JSON.parse(reader.result); saveState(obj); STs=obj; load(); toast('Imported'); }catch(err){ alert('Invalid JSON'); } };
+  reader.readAsText(file);
+});
+load();
+</script>
+</body></html>
