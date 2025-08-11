@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JS-Test • GitHub Pages Starter</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <h1>JS-Test</h1>
+      <button id="themeToggle" aria-label="Toggle dark mode">🌓</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h2>Hello, Jonathan 👋</h2>
+      <p>This is a minimal, fast static site you can host with GitHub Pages from your <code>JS-Test</code> repo.</p>
+      <a class="btn" href="https://github.com/Jonathan-Samu3l/JS-Test" target="_blank" rel="noopener">View Repo</a>
+    </section>
+
+    <section>
+      <h3>Interactive Demo</h3>
+      <p>Type your name and I’ll greet you:</p>
+      <form id="greetForm">
+        <input id="nameInput" type="text" placeholder="Your name" autocomplete="name" required>
+        <button type="submit">Greet me</button>
+      </form>
+      <p id="greetOutput" class="muted"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <small>© <span id="year"></span> JS-Test • Built for GitHub Pages</small>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

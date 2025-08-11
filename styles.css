@@ -1,0 +1,19 @@
+/* Basic, tidy styles. No frameworks. */
+:root { --bg: #0f172a; --text: #e2e8f0; --muted: #94a3b8; --card:#111827; --btn:#2563eb; --btnText:#fff; }
+:root.light { --bg:#ffffff; --text:#0f172a; --muted:#475569; --card:#f1f5f9; --btn:#2563eb; --btnText:#fff; }
+* { box-sizing: border-box; }
+html,body { height: 100%; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); }
+.wrap { width: min(100% - 2rem, 900px); margin-inline: auto; }
+.site-header, .site-footer { background: var(--card); border-bottom: 1px solid #1f2937; }
+.site-footer { border-top: 1px solid #1f2937; border-bottom: none; }
+.site-header .wrap, .site-footer .wrap { display:flex; align-items:center; justify-content:space-between; padding: .9rem 0; }
+h1,h2,h3 { margin: .4rem 0 .6rem; line-height: 1.2; }
+.hero { background: var(--card); padding: 1.25rem; border-radius: 12px; margin: 1.25rem 0; }
+.btn { display:inline-block; padding: .6rem .9rem; background: var(--btn); color: var(--btnText); text-decoration:none; border-radius: 8px; }
+input, button { font: inherit; padding: .55rem .7rem; border-radius: 8px; border: 1px solid #1f2937; background: var(--card); color: var(--text); }
+button { cursor: pointer; }
+#themeToggle { border: 1px solid #1f2937; background: var(--card); }
+.muted { color: var(--muted); }
+code { background: #0b1220; padding: .2rem .35rem; border-radius: 6px; }
+:root.light code { background: #e2e8f0; }
